@@ -6,13 +6,15 @@ import { useScore } from "@/context/ScoreContext";
 import { GlowingEffect } from "@/components/ui/glowing-effect";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import JobMatchesTab from "./JobMatchesTab";
 
-type Tab = "overview" | "breakdown" | "resume";
+type Tab = "overview" | "breakdown" | "resume" | "matches";
 
 const tabs: { id: Tab; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "breakdown", label: "Score Breakdown" },
   { id: "resume", label: "Resume Details" },
+  { id: "matches", label: "Job Matches" },
 ];
 
 function useAnimatedNumber(target: number, duration = 900) {
@@ -552,6 +554,7 @@ function EducationSubTab() {
   );
 }
 
+
 export default function ScorePage() {
   const [activeTab, setActiveTab] = useState<Tab>("overview");
   const { data } = useScore();
@@ -615,6 +618,7 @@ export default function ScorePage() {
           {activeTab === "overview" && <OverviewTab />}
           {activeTab === "breakdown" && <BreakdownTab />}
           {activeTab === "resume" && <ResumeDetailsTab />}
+          {activeTab === "matches" && <JobMatchesTab />}
         </div>
 
         <div className="mt-8 text-center">
