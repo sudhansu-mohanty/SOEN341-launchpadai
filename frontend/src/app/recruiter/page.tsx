@@ -3,11 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
+import ApplicantsModal from "@/components/ApplicantsModal"; 
 import { supabase } from "@/lib/supabase";
-import { statusLabel, badgeClass } from "@/lib/applicationStatus";
 import { validatePosting, todayString, type PostingErrors } from "@/lib/postingValidation";
 import { postingTab } from "@/lib/postingVisibility";
-import { filterAndSortApplicants, type DateOrder } from "@/lib/applicantFilters";
 
 type JobRow = {
   id: string;
@@ -23,50 +22,11 @@ type JobRow = {
   applications: { count: number }[];
 };
 
-type Applicant = {
-  id: string;
-  seeker_id: string;
-  status: string;
-  resume_path: string | null;
-  cover_letter_path: string | null;
-  first_name: string | null;
-  last_name: string | null;
-  email: string | null;
-  phone: string | null;
-  degree: string | null;
-  country: string | null;
-  authorized_to_work_ca: boolean | null;
-  requires_sponsorship: boolean | null;
-  skills: string[] | null;
-  created_at: string;
-  name: string;
-};
-
-
-const APPLICANT_COLUMNS =
-  "id, seeker_id, status, resume_path, cover_letter_path, first_name, last_name, email, phone, degree, country, authorized_to_work_ca, requires_sponsorship, skills, created_at";
-
-const yesNo = (value: boolean) => (value ? "Yes" : "No");
-
-function Detail({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex gap-2">
-      <dt className="shrink-0 text-zinc-500">{label}</dt>
-      <dd className="min-w-0 break-words text-zinc-300">{children}</dd>
-    </div>
-  );
-}
-
-
-
 const WORKPLACE_OPTIONS = [
   { value: "remote", label: "Remote" },
   { value: "hybrid", label: "Hybrid" },
   { value: "in_person", label: "In person" },
 ];
-
-// Must match the database enum application_status exactly.
-const STATUS_OPTIONS = ["Applied", "Under Review", "Interview", "Offered", "Rejected"];
 
 const emptyForm = {
   title: "",
@@ -87,11 +47,6 @@ export default function RecruiterDashboardPage() {
   const [userId, setUserId] = useState<string | null>(null);
 
   const [selectedJob, setSelectedJob] = useState<JobRow | null>(null);
-  const [applicants, setApplicants] = useState<Applicant[]>([]);
-  const [modalLoading, setModalLoading] = useState(false);
-  const [modalError, setModalError] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string[]>([]);
-  const [dateOrder, setDateOrder] = useState<DateOrder>("newest");
 
   const [showCreate, setShowCreate] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -108,7 +63,6 @@ export default function RecruiterDashboardPage() {
   const archivedJobs = jobs.filter((j) => postingTab(j) === "archived");
   const visibleJobs =
     tab === "active" ? activeJobs : tab === "closed" ? closedJobs : archivedJobs;
-    const shownApplicants = filterAndSortApplicants(applicants, statusFilter, dateOrder);
 
   const loadJobs = useCallback(async (uid: string) => {
     const { data, error } = await supabase
@@ -278,97 +232,7 @@ export default function RecruiterDashboardPage() {
     }
     await loadJobs(userId);
   }
-  async function openApplicants(job: JobRow) {
-    setSelectedJob(job);
-    setApplicants([]);
-    setModalError("");
-    setModalLoading(true);
-    setStatusFilter([]);
-    setDateOrder("newest");
-
-    const { data, error } = await supabase
-      .from("applications")
-      .select(APPLICANT_COLUMNS)
-      .eq("job_id", job.id)
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      setModalError(error.message);
-      setModalLoading(false);
-      return;
-    }
-
-    const rows = (data ?? []) as Omit<Applicant, "name">[];
-    const names: Record<string, string> = {};
-
-
-    // Applications sent before the apply form collected a name have no first/last name,
-    // so for those fall back to the name on the seeker's profile.
-    const needProfileName = rows.filter((r) => !r.first_name && !r.last_name);
-    if (needProfileName.length > 0) {
-      const { data: profiles } = await supabase
-        .from("profiles")
-        .select("id, full_name")
-        .in("id", needProfileName.map((r) => r.seeker_id));
-      ((profiles ?? []) as { id: string; full_name: string | null }[]).forEach(
-        (p) => {
-          if (p.full_name) names[p.id] = p.full_name;
-        }
-      );
-    }
-
-
-    setApplicants(
-      rows.map((r) => ({
-        ...r,
-        name:
-          `${r.first_name ?? ""} ${r.last_name ?? ""}`.trim() ||
-          names[r.seeker_id] ||
-          `Applicant ${r.seeker_id.slice(0, 8)}`,
-      }))
-    );
-
-    setModalLoading(false);
-  }
-
-  async function updateApplicantStatus(applicant: Applicant, next: string) {
-    if (next === applicant.status) return;
-    setModalError("");
-    const previous = applicants;
-
-    // Show the new status right away, undo it if the database refuses.
-    setApplicants((list) =>
-      list.map((a) => (a.id === applicant.id ? { ...a, status: next } : a))
-    );
-
-    const { data, error } = await supabase
-      .from("applications")
-      .update({ status: next })
-      .eq("id", applicant.id)
-      .select("id");
-
-    if (error || !data || data.length === 0) {
-      setApplicants(previous);
-      setModalError(
-        error?.message ?? "Update was blocked (no permission to change this application)."
-      );
-    }
-  }
-
-
-  // Opens a private file (resume or cover letter) through a short-lived signed link.
-  async function viewDocument(path: string, label: string) {
-    setModalError("");
-    const { data, error } = await supabase.storage
-      .from("resumes")
-      .createSignedUrl(path, 60);
-    if (error || !data) {
-      setModalError(error?.message ?? `Could not open the ${label}.`);
-      return;
-    }
-    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
-  }
-
+  
   return (
     <main className="relative min-h-screen bg-black text-white">
       <Navbar />
@@ -463,7 +327,7 @@ export default function RecruiterDashboardPage() {
                         <td className="p-4 text-right">
                           <div className="flex justify-end gap-2">
                             <button
-                              onClick={() => openApplicants(job)}
+                              onClick={() => setSelectedJob(job)}
                               className="rounded-md border border-white/10 px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-white/5 hover:text-white"
                             >
                               View applicants
@@ -623,186 +487,7 @@ export default function RecruiterDashboardPage() {
       )}
  
       {selectedJob && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center px-5">
-          <button
-            type="button"
-            aria-label="Close applicants"
-            tabIndex={-1}
-            className="absolute inset-0 cursor-default bg-black/70"
-            onClick={() => setSelectedJob(null)}
-          />
-          <div
-            className="relative max-h-[80vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-zinc-950 p-6"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-lg font-bold tracking-tight">Applicants</h2>
-                <p className="mt-1 text-sm text-zinc-500">{selectedJob.title}</p>
-              </div>
-              <button
-                onClick={() => setSelectedJob(null)}
-                className="rounded-md px-2 py-1 text-sm text-zinc-400 hover:text-white"
-              >
-                Close
-              </button>
-            </div>
- 
-            {modalError && (
-              <p className="mt-4 text-sm text-red-400">Error: {modalError}</p>
-            )}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-3">
-                {STATUS_OPTIONS.map((s) => (
-                  <label key={s} className="flex items-center gap-1.5 text-xs text-zinc-300">
-                    <input
-                      type="checkbox"
-                      checked={statusFilter.includes(s)}
-                      onChange={() =>
-                        setStatusFilter((prev) =>
-                          prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]
-                        )
-                      }
-                    />
-                    {s}
-                  </label>
-                ))}
-              </div>
-              <label className="flex items-center gap-2 text-xs text-zinc-500">
-                Sort by date
-                <select
-                  value={dateOrder}
-                  onChange={(e) => setDateOrder(e.target.value as DateOrder)}
-                  className="rounded-md border border-white/10 bg-black px-2 py-1.5 text-xs text-white outline-none focus:border-white/30 [color-scheme:dark]"
-                >
-                  <option value="newest">Newest first</option>
-                  <option value="oldest">Oldest first</option>
-                </select>
-              </label>
-            </div>
-            <div className="mt-3 flex items-center justify-between gap-3 text-xs text-zinc-500">
-              <span>
-                Showing {shownApplicants.length} of {applicants.length} applicants
-              </span>
-              {statusFilter.length > 0 && (
-                <button
-                  onClick={() => setStatusFilter([])}
-                  className="rounded-md border border-white/10 px-2.5 py-1 text-xs text-zinc-300 hover:bg-white/5 hover:text-white"
-                >
-                  Clear filters
-                </button>
-              )}
-            </div>
-            <div className="mt-6 space-y-3">
-              {modalLoading ? (
-                <p className="text-zinc-500">Loading...</p>
-              ) : applicants.length === 0 && !modalError ? (
-                <p className="text-zinc-500">No applicants yet.</p>
-              ) : shownApplicants.length === 0 && applicants.length > 0 ? (
-                <p className="text-zinc-500">No applicants match the selected filters.</p>
-              ) : (
-                shownApplicants.map((a) => (
-                  <div
-                    key={a.id}
-                    className="rounded-xl border border-white/5 bg-black p-4"
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <p className="font-medium">{a.name}</p>
-                        <p className="text-xs text-zinc-500">
-                          Applied {new Date(a.created_at).toLocaleDateString()}
-                        </p>
-                      </div>
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-medium ${badgeClass(
-                          a.status
-                        )}`}
-                      >
-                        {statusLabel(a.status)}
-                      </span>
-                    </div>
-                    <dl className="mt-3 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
-                      {a.email && (
-                        <Detail label="Email">
-                          <a
-                            href={`mailto:${a.email}`}
-                            className="underline underline-offset-2 hover:text-white"
-                          >
-                            {a.email}
-                          </a>
-                        </Detail>
-                      )}
-                      {a.phone && <Detail label="Phone">{a.phone}</Detail>}
-                      {a.degree && <Detail label="Degree">{a.degree}</Detail>}
-                      {a.country && <Detail label="Country">{a.country}</Detail>}
-                      {a.authorized_to_work_ca !== null && (
-                        <Detail label="Authorized to work in Canada">
-                          {yesNo(a.authorized_to_work_ca)}
-                        </Detail>
-                      )}
-                      {a.requires_sponsorship !== null && (
-                        <Detail label="Needs sponsorship">
-                          {yesNo(a.requires_sponsorship)}
-                        </Detail>
-                      )}
-                    </dl>
-                    {a.skills && a.skills.length > 0 && (
-                      <div className="mt-3 flex flex-wrap gap-1.5">
-                        {a.skills.map((skill) => (
-                          <span
-                            key={skill}
-                            className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs text-zinc-300"
-                          >
-                            {skill}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {a.resume_path ? (
-                          <button
-                            onClick={() => viewDocument(a.resume_path as string, "resume")}
-                            className="rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-black hover:bg-zinc-200"
-                          >
-                            View resume
-                          </button>
-                        ) : (
-                          <span className="text-xs text-zinc-600">No resume</span>
-                        )}
-                        {a.cover_letter_path ? (
-                          <button
-                            onClick={() =>
-                              viewDocument(a.cover_letter_path as string, "cover letter")
-                            }
-                            className="rounded-md border border-white/15 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10"
-                          >
-                            View cover letter
-                          </button>
-                        ) : (
-                          <span className="text-xs text-zinc-600">No cover letter</span>
-                        )}
-                      </div>
-                      <label className="flex items-center gap-2 text-xs text-zinc-500">
-                        Change status
-                        <select
-                          value={a.status}
-                          onChange={(e) => updateApplicantStatus(a, e.target.value)}
-                          className="rounded-md border border-white/10 bg-black px-2 py-1.5 text-xs text-white outline-none focus:border-white/30 [color-scheme:dark]"
-                        >
-                          {STATUS_OPTIONS.map((s) => (
-                            <option key={s} value={s}>
-                              {s}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
+        <ApplicantsModal job={selectedJob} onClose={() => setSelectedJob(null)} />
       )}
     </main>
   );
