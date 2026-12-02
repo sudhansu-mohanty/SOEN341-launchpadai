@@ -102,7 +102,7 @@ export default function ApplicantsModal({
       setLoading(false);
     }
 
-    load();
+    void load();
     return () => {
       cancelled = true;
     };
