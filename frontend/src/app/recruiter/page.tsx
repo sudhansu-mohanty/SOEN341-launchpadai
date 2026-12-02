@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import { supabase } from "@/lib/supabase";
 import { statusLabel, badgeClass } from "@/lib/applicationStatus";
+import { validatePosting, todayString, type PostingErrors } from "@/lib/postingValidation";
+import { postingTab } from "@/lib/postingVisibility";
+import { filterAndSortApplicants, type DateOrder } from "@/lib/applicantFilters";
 
 type JobRow = {
   id: string;
@@ -15,6 +18,7 @@ type JobRow = {
   description: string | null;
   deadline: string | null;
   status: "open" | "closed";
+  archived_at: string | null;
   created_at: string;
   applications: { count: number }[];
 };
@@ -86,20 +90,31 @@ export default function RecruiterDashboardPage() {
   const [applicants, setApplicants] = useState<Applicant[]>([]);
   const [modalLoading, setModalLoading] = useState(false);
   const [modalError, setModalError] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [dateOrder, setDateOrder] = useState<DateOrder>("newest");
 
   const [showCreate, setShowCreate] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<PostingErrors>({});
   const [saving, setSaving] = useState(false);
 
   const router = useRouter();
+    const [tab, setTab] = useState<"active" | "closed" | "archived">("active");
+
+  const activeJobs = jobs.filter((j) => postingTab(j) === "active");
+  const closedJobs = jobs.filter((j) => postingTab(j) === "closed");
+  const archivedJobs = jobs.filter((j) => postingTab(j) === "archived");
+  const visibleJobs =
+    tab === "active" ? activeJobs : tab === "closed" ? closedJobs : archivedJobs;
+    const shownApplicants = filterAndSortApplicants(applicants, statusFilter, dateOrder);
 
   const loadJobs = useCallback(async (uid: string) => {
     const { data, error } = await supabase
       .from("jobs")
       .select(
-        "id, title, company, location, workplace_type, description, deadline, status, created_at, applications(count)"
+         "id, title, company, location, workplace_type, description, deadline, status, archived_at, created_at, applications(count)"
       )
       .eq("posted_by", uid)
       .order("created_at", { ascending: false });
@@ -127,7 +142,10 @@ export default function RecruiterDashboardPage() {
       setUserId(user.id);
       await loadJobs(user.id);
     }
-    init();
+    init().catch((err) => {
+      setError(err instanceof Error ? err.message : "Could not load your postings.");
+      setLoading(false);
+    });
   }, [router, loadJobs]);
 
   useEffect(() => {
@@ -143,12 +161,14 @@ export default function RecruiterDashboardPage() {
 
   function updateField(field: keyof typeof emptyForm, value: string) {
     setForm((prev) => ({ ...prev, [field]: value }));
+    setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
   }
 
   function openCreate() {
     setEditingId(null);
     setForm(emptyForm);
     setFormError("");
+    setFieldErrors({});
     setShowCreate(true);
   }
 
@@ -163,22 +183,16 @@ export default function RecruiterDashboardPage() {
       deadline: job.deadline ? new Date(job.deadline).toLocaleDateString("en-CA") : "",
     });
     setFormError("");
+    setFieldErrors({});
     setShowCreate(true);
   }
 
   async function saveJob() {
     setFormError("");
 
-    const missing: string[] = [];
-    if (!form.title.trim()) missing.push("title");
-    if (!form.company.trim()) missing.push("company");
-    if (!form.location.trim()) missing.push("location");
-    if (!form.workplace_type) missing.push("job type");
-    if (!form.description.trim()) missing.push("description");
-    if (missing.length > 0) {
-      setFormError(`Please fill in: ${missing.join(", ")}.`);
-      return;
-    }
+  const errors = validatePosting(form);
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
     if (!userId) return;
 
     const values = {
@@ -227,6 +241,7 @@ export default function RecruiterDashboardPage() {
 
   async function toggleStatus(job: JobRow) {
     if (!userId) return;
+    if (job.status === "open" && !window.confirm("Close this posting? Job seekers will no longer be able to apply to it.")) return;
     setError("");
     const next = job.status === "open" ? "closed" : "open";
     const { data, error } = await supabase
@@ -244,12 +259,32 @@ export default function RecruiterDashboardPage() {
     }
     await loadJobs(userId);
   }
-
+   async function setArchived(job: JobRow, archive: boolean) {
+    if (!userId) return;
+    if (archive && !window.confirm("Archive this posting? It will be hidden from job seekers. You can restore it later, and the applicant history is kept.")) return;
+    setError("");
+    const { data, error } = await supabase
+      .from("jobs")
+      .update({ archived_at: archive ? new Date().toISOString() : null })
+      .eq("id", job.id)
+      .select("id");
+    if (error) {
+      setError(error.message);
+      return;
+    }
+    if (!data || data.length === 0) {
+      setError("Update was blocked (no permission to change this job).");
+      return;
+    }
+    await loadJobs(userId);
+  }
   async function openApplicants(job: JobRow) {
     setSelectedJob(job);
     setApplicants([]);
     setModalError("");
     setModalLoading(true);
+    setStatusFilter([]);
+    setDateOrder("newest");
 
     const { data, error } = await supabase
       .from("applications")
@@ -352,7 +387,27 @@ export default function RecruiterDashboardPage() {
             Create posting
           </button>
         </div>
- 
+                <div className="mt-8 flex gap-2">
+          {(
+            [
+              ["active", "Active", activeJobs.length],
+              ["closed", "Closed", closedJobs.length],
+              ["archived", "Archived", archivedJobs.length],
+            ] as const
+          ).map(([key, label, count]) => (
+            <button
+              key={key}
+              onClick={() => setTab(key)}
+              className={`rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${
+                tab === key
+                  ? "border-white/30 bg-white/10 text-white"
+                  : "border-white/10 text-zinc-400 hover:bg-white/5 hover:text-white"
+              }`}
+            >
+              {label} ({count})
+            </button>
+          ))}
+        </div>
         <div className="mt-8 rounded-2xl border border-white/[0.08] p-1">
           <div className="overflow-x-auto rounded-xl border border-white/5 bg-black">
             {loading ? (
@@ -372,11 +427,14 @@ export default function RecruiterDashboardPage() {
                       <th className="p-4 font-medium">Posted</th>
                       <th className="p-4 font-medium">Status</th>
                       <th className="p-4 font-medium">Applicants</th>
+                                            {tab === "archived" && (
+                        <th className="p-4 font-medium">Archived on</th>
+                      )}
                       <th className="p-4 font-medium"></th>
                     </tr>
                   </thead>
                   <tbody>
-                    {jobs.map((job) => (
+                    {visibleJobs.map((job) => (
                       <tr key={job.id} className="border-t border-white/5">
                         <td className="p-4">{job.title}</td>
                         <td className="p-4 text-zinc-400">{job.location ?? "-"}</td>
@@ -395,6 +453,13 @@ export default function RecruiterDashboardPage() {
                           </span>
                         </td>
                         <td className="p-4">{job.applications?.[0]?.count ?? 0}</td>
+                                                {tab === "archived" && (
+                          <td className="p-4 text-zinc-400">
+                            {job.archived_at
+                              ? new Date(job.archived_at).toLocaleDateString()
+                              : "-"}
+                          </td>
+                        )}
                         <td className="p-4 text-right">
                           <div className="flex justify-end gap-2">
                             <button
@@ -415,12 +480,21 @@ export default function RecruiterDashboardPage() {
                             >
                               {job.status === "open" ? "Close" : "Reopen"}
                             </button>
+                              <button
+                              onClick={() => setArchived(job, !job.archived_at)}
+                              className="rounded-md border border-white/10 px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-white/5 hover:text-white"
+                            >
+                              {job.archived_at ? "Restore" : "Archive"}
+                            </button>
                           </div>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+                                {visibleJobs.length === 0 && (
+                  <p className="p-8 text-zinc-500">No {tab} postings.</p>
+                )}
               </>
             )}
           </div>
@@ -451,34 +525,41 @@ export default function RecruiterDashboardPage() {
  
             <div className="mt-6 space-y-4">
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">Title *</label>
+                <label htmlFor="posting-title" className="mb-1 block text-xs text-zinc-400">Title *</label>
                 <input
+                  id="posting-title"
                   className={inputClass}
                   value={form.title}
                   onChange={(e) => updateField("title", e.target.value)}
                   placeholder="e.g. TEST Frontend Developer"
                 />
+                {fieldErrors.title && <p className="mt-1 text-xs text-red-400">{fieldErrors.title}</p>}
               </div>
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">Company *</label>
+                <label htmlFor="posting-company" className="mb-1 block text-xs text-zinc-400">Company *</label>
                 <input
+                  id="posting-company"
                   className={inputClass}
                   value={form.company}
                   onChange={(e) => updateField("company", e.target.value)}
                 />
+                {fieldErrors.company && <p className="mt-1 text-xs text-red-400">{fieldErrors.company}</p>}
               </div>
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">Location *</label>
+                <label htmlFor="posting-location" className="mb-1 block text-xs text-zinc-400">Location *</label>
                 <input
+                  id="posting-location"
                   className={inputClass}
                   value={form.location}
                   onChange={(e) => updateField("location", e.target.value)}
                   placeholder="e.g. Montreal, QC"
                 />
+                {fieldErrors.location && <p className="mt-1 text-xs text-red-400">{fieldErrors.location}</p>}
               </div>
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">Job type *</label>
+                <label htmlFor="posting-workplace-type" className="mb-1 block text-xs text-zinc-400">Job type *</label>
                 <select
+                  id="posting-workplace-type"
                   className={inputClass}
                   value={form.workplace_type}
                   onChange={(e) => updateField("workplace_type", e.target.value)}
@@ -490,27 +571,33 @@ export default function RecruiterDashboardPage() {
                     </option>
                   ))}
                 </select>
+                {fieldErrors.workplace_type && <p className="mt-1 text-xs text-red-400">{fieldErrors.workplace_type}</p>}
               </div>
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">Description *</label>
+                <label htmlFor="posting-description" className="mb-1 block text-xs text-zinc-400">Description *</label>
                 <textarea
+                  id="posting-description"
                   className={inputClass}
                   rows={5}
                   value={form.description}
                   onChange={(e) => updateField("description", e.target.value)}
                   placeholder="Responsibilities, requirements..."
                 />
+                {fieldErrors.description && <p className="mt-1 text-xs text-red-400">{fieldErrors.description}</p>}
               </div>
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">
+                <label htmlFor="posting-deadline" className="mb-1 block text-xs text-zinc-400">
                   Application deadline (optional)
                 </label>
                 <input
+                  id="posting-deadline"
                   type="date"
+                  min={todayString()}
                   className={inputClass}
                   value={form.deadline}
                   onChange={(e) => updateField("deadline", e.target.value)}
                 />
+                {fieldErrors.deadline && <p className="mt-1 text-xs text-red-400">{fieldErrors.deadline}</p>}
               </div>
             </div>
  
@@ -536,13 +623,16 @@ export default function RecruiterDashboardPage() {
       )}
  
       {selectedJob && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 px-5"
-          onClick={() => setSelectedJob(null)}
-        >
+        <div className="fixed inset-0 z-[60] flex items-center justify-center px-5">
+          <button
+            type="button"
+            aria-label="Close applicants"
+            tabIndex={-1}
+            className="absolute inset-0 cursor-default bg-black/70"
+            onClick={() => setSelectedJob(null)}
+          />
           <div
-            className="max-h-[80vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-zinc-950 p-6"
-            onClick={(e) => e.stopPropagation()}
+            className="relative max-h-[80vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-zinc-950 p-6"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -560,14 +650,57 @@ export default function RecruiterDashboardPage() {
             {modalError && (
               <p className="mt-4 text-sm text-red-400">Error: {modalError}</p>
             )}
- 
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                {STATUS_OPTIONS.map((s) => (
+                  <label key={s} className="flex items-center gap-1.5 text-xs text-zinc-300">
+                    <input
+                      type="checkbox"
+                      checked={statusFilter.includes(s)}
+                      onChange={() =>
+                        setStatusFilter((prev) =>
+                          prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]
+                        )
+                      }
+                    />
+                    {s}
+                  </label>
+                ))}
+              </div>
+              <label className="flex items-center gap-2 text-xs text-zinc-500">
+                Sort by date
+                <select
+                  value={dateOrder}
+                  onChange={(e) => setDateOrder(e.target.value as DateOrder)}
+                  className="rounded-md border border-white/10 bg-black px-2 py-1.5 text-xs text-white outline-none focus:border-white/30 [color-scheme:dark]"
+                >
+                  <option value="newest">Newest first</option>
+                  <option value="oldest">Oldest first</option>
+                </select>
+              </label>
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-3 text-xs text-zinc-500">
+              <span>
+                Showing {shownApplicants.length} of {applicants.length} applicants
+              </span>
+              {statusFilter.length > 0 && (
+                <button
+                  onClick={() => setStatusFilter([])}
+                  className="rounded-md border border-white/10 px-2.5 py-1 text-xs text-zinc-300 hover:bg-white/5 hover:text-white"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
             <div className="mt-6 space-y-3">
               {modalLoading ? (
                 <p className="text-zinc-500">Loading...</p>
               ) : applicants.length === 0 && !modalError ? (
                 <p className="text-zinc-500">No applicants yet.</p>
+              ) : shownApplicants.length === 0 && applicants.length > 0 ? (
+                <p className="text-zinc-500">No applicants match the selected filters.</p>
               ) : (
-                applicants.map((a) => (
+                shownApplicants.map((a) => (
                   <div
                     key={a.id}
                     className="rounded-xl border border-white/5 bg-black p-4"
