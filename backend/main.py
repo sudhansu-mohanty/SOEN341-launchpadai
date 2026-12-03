@@ -3,7 +3,7 @@ import re
 import os
 import json
 import time
-import requests
+# import requests
 
 import pdfplumber
 from fastapi import FastAPI, File, UploadFile, HTTPException
