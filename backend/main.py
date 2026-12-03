@@ -25,7 +25,7 @@ app = FastAPI()
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_methods=["POST"],
+    allow_methods=["POST", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -121,16 +121,17 @@ Fill this JSON exactly:
 Scoring rules: skills(0-25), experience(0-25), projects(0-20), education(0-10), impact(0-10), formatting(0-10). total_score = sum.
 
 Resume:
-{resume_text[:2500]}
+{resume_text[:6000]}
 """
 
     payload = {
         "model": "openai/gpt-oss-20b",
         "messages": [{"role": "user", "content": prompt}],
         "temperature": 0,
-        "max_tokens": 1500,
+        "max_tokens": 2500,
     }
 
+    last_error = "Unknown error"
     for attempt in range(3):
         try:
             res = requests.post(GROQ_API_URL, headers=GROQ_HEADERS, json=payload)
@@ -138,14 +139,16 @@ Resume:
                 time.sleep(8)
                 continue
             if res.status_code != 200:
-                return {"error": res.text}
+                last_error = res.text
+                continue
             text = res.json()["choices"][0]["message"]["content"].strip()
             start = text.find("{")
             end = text.rfind("}") + 1
             return json.loads(text[start:end])
         except Exception as e:
-            return {"error": str(e)}
-    return {"error": "Rate limit exceeded after retries."}
+            last_error = str(e)
+            continue
+    return {"error": last_error}
 
 
 @app.post("/resume/extract")

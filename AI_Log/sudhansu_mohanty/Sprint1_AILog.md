@@ -321,3 +321,241 @@
 
 **Prompt:**
 > I have to implementAI job matching suggestions that recommends relevant jobs based on user profiles and resumes, i was thinking in the resume report section after the resume is analyzed we add a section to show recommended jobs based on the jobs they experience and what they input in the resume essentially
+
+---
+
+**Date:** 2026-11-26
+
+**Prompt:**
+> what is the last section i coded?
+
+---
+
+**Date:** 2026-11-26
+
+**Prompt:**
+> commit them so it shows on my github but dont push
+
+---
+
+**Date:** 2026-11-26
+
+**Prompt:**
+> push it
+
+---
+
+**Date:** 2026-11-30
+
+**Prompt:**
+> from what i understand currently the job matches section essentially checks your resume and then finds jobs according to it. A question my TA asked was that according to what criteria are these job shown?
+
+---
+
+**Date:** 2026-11-30
+
+**Prompt:**
+> can you mention the strategy of this in the recommended for you card in the job matches section
+
+---
+
+**Date:** 2026-11-30
+
+**Prompt:**
+> i wanna distribute the code frontend to one of my friends who worked on my device on my branch but i wanna distrubute the work and send her, her code section to commit on github
+
+---
+
+**Date:** 2026-11-30
+
+**Prompt:**
+> just the job matches section
+
+---
+
+**Date:** 2026-11-30
+
+**Prompt:**
+> just the job matches section and i think i pushed my branch with all the code buit didnt merge it yet
+
+---
+
+**Date:** 2026-11-30
+
+**Prompt:**
+> yeah
+
+---
+
+**Date:** 2026-11-30
+
+**Prompt:**
+> oh wait i can just push the code myself in her branch right? she doesnt have any chagnes to make and i have her permission
+
+---
+
+**Date:** 2026-11-30
+
+**Prompt:**
+> she'll push it herself
+
+---
+
+**Date:** 2026-11-30
+
+**Prompt:**
+> my branch Sudhansu is way behind main, can we converge it to main and then push my changes and then she can push her changes and hopefully everything works out?
+
+---
+
+**Date:** 2026-11-30
+
+**Prompt:**
+> yeah go ahead
+
+---
+
+**Date:** 2026-11-30
+
+**Prompt:**
+> can you open a PR from Sudhansu into main
+
+---
+
+**Date:** 2026-11-30
+
+**Prompt:**
+> REF-4.04 - Refactor job search & listing filter queries
+> REF-4.06 - Refactor AI resume feedback & PDF extraction service
+> REF-4.07 - Clean up application tracking API routes and error handling
+> SA-4.04 - Fix security & maintainability issues in backend AI APIs
+> SA-4.06 - Validate AI edge cases, privacy & failure-handling behavior
+> DOC-4.01 - Document AI feature validation, prompts & limitations
+> LOG-AI - Sprint 4 AI Usage Log (Sudhansu Mohanty)
+> 
+> i have these issues to make, can you create them for me filling the details whike creating the user stories and acceptance tests for everything i created
+
+---
+
+**Date:** 2026-11-30
+
+**Prompt:**
+> does it matter? I just wanna make issues
+
+---
+
+**Date:** 2026-11-30
+
+**Prompt:**
+> why was clickup used? make it github?
+
+---
+
+**Date:** 2026-11-30
+
+**Prompt:**
+> assign these to me on github, with milestone sprint-4
+
+---
+
+**Date:** 2026-12-01
+
+**Prompt:**
+> there are conflicts with JobMatchesTab.tsx when my friend tries to commit and push it. I think since its already pushed it breaks it
+
+---
+
+**Date:** 2026-12-01
+
+**Prompt:**
+> i need to converge my changes to main as well
+
+---
+
+**Date:** 2026-12-01
+
+**Prompt:**
+> how do i remove claude as a contributer from the github
+
+---
+
+**Date:** 2026-12-01
+
+**Prompt:**
+> from what im seeing in teh claude as contributors it made 2 commits which i cant even see when looking at the insights
+
+---
+
+**Date:** 2026-12-01
+
+**Prompt:**
+> yes disable the co-authored-by
+
+---
+
+**Date:** 2026-12-02
+
+**Prompt:**
+> so for demo of this project, we have to create an issue that explains everything very clearly with the right user stories, the tasks that follows and the acceptance test created, we have to showt hat we arrived at a problem and we created sub-issues as to solve those. Can you look at the issue #163? REF-4.06 - Refactor AI resume feedback & PDF extraction service
+>  #163
+> 
+> Todo we have to create an issue identical but with much much details
+
+---
+
+**Date:** 2026-12-02
+
+**Prompt:**
+> so for demo of this project, we have to create an issue that explains everything very clearly with the right user stories, the tasks that follows and the acceptance test created, we have to showt hat we arrived at a problem and we created sub-issues as to solve those. Can you look at the issue #163? REF-4.06 - Refactor AI resume feedback & PDF extraction service
+>  #163
+> 
+> Todo we have to create an issue identical but with much much details
+
+---
+
+**Date:** 2026-12-02
+
+**Prompt:**
+> can you create the sub-issues and the acceptance tests as issues in the repo as well?
+
+---
+
+**Date:** 2026-12-02
+
+**Prompt:**
+> Can you link that in the main issue aa hyperlinks to them?
+
+---
+
+**Date:** 2026-12-02
+
+**Prompt:**
+> why is it failing to fetch the resume and why does it break often and fail to fetch?
+
+---
+
+**Date:** 2026-12-02
+
+**Prompt:**
+> how do i ind the right groq model?
+
+---
+
+**Date:** 2026-12-02
+
+**Prompt:**
+> yeah
+
+---
+
+**Date:** 2026-12-02
+
+**Prompt:**
+> command to restart backend
+
+---
+
+**Date:** 2026-12-02
+
+**Prompt:**
+> uvicorn main:app --reload isnt getting recognized
