@@ -620,3 +620,80 @@
 > *  Resume scanner for tips
 > *  Job Recommendation based on resume
 >  updated readme, make it more detailed and presentation worthy. Add small amount of emojis to make it interesting  and add info from the demo presentation like the architecture for the details
+
+---
+
+**Date:** 2026-12-03
+
+**Prompt:**
+> gimme it in a .md fiel
+
+---
+
+**Date:** 2026-12-03
+
+**Prompt:**
+> gimme it at a different fiel in .md
+
+---
+
+**Date:** 2026-12-03
+
+**Prompt:**
+> 2
+
+---
+
+**Date:** 2026-12-03
+
+**Prompt:**
+> fail to detch
+
+---
+
+**Date:** 2026-12-03
+
+**Prompt:**
+> ruhn them
+
+---
+
+**Date:** 2026-12-03
+
+**Prompt:**
+> <task-notification>
+> <task-id>bae8411go</task-id>
+> <tool-use-id>toolu_01SZ5RE5eFGhra2TyWJnjLcR</tool-use-id>
+> <output-file>C:\Users\sudha\AppData\Local\Temp\claude\C--Users-sudha-uni-SOEN341-coding\d544919e-5b57-4420-815f-c7d6bdf2cbd6\tasks\bae8411go.output</output-file>
+> <status>failed</status>
+> <summary>Background command "Start FastAPI backend on port 8000" failed with exit code 127</summary>
+> </task-notification>
+> Read the output file to retrieve the result: C:\Users\sudha\AppData\Local\Temp\claude\C--Users-sudha-uni-SOEN341-coding\d544919e-5b57-4420-815f-c7d6bdf2cbd6\tasks\bae8411go.output
+
+---
+
+**Date:** 2026-12-03
+
+**Prompt:**
+> <task-notification>
+> <task-id>bl72nomwh</task-id>
+> <tool-use-id>toolu_01CjMFd6adryBsDewMVgqrVG</tool-use-id>
+> <output-file>C:\Users\sudha\AppData\Local\Temp\claude\C--Users-sudha-uni-SOEN341-coding\d544919e-5b57-4420-815f-c7d6bdf2cbd6\tasks\bl72nomwh.output</output-file>
+> <status>failed</status>
+> <summary>Background command "Start Next.js dev server on port 3000" failed with exit code 1</summary>
+> </task-notification>
+> Read the output file to retrieve the result: C:\Users\sudha\AppData\Local\Temp\claude\C--Users-sudha-uni-SOEN341-coding\d544919e-5b57-4420-815f-c7d6bdf2cbd6\tasks\bl72nomwh.output
+
+---
+
+**Date:** 2026-12-03
+
+**Prompt:**
+> can you create a AI log and the contributions for me
+
+---
+
+**Date:** 2026-12-03
+
+**Prompt:**
+> convert them to PDFs and store them in the directories
